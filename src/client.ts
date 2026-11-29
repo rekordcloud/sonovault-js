@@ -210,6 +210,9 @@ export class SonoVault {
       applemusic_id?: string;
       tidal_id?: string;
       youtube_id?: string;
+      deezer_id?: string;
+      /** SoundCloud track ID, a numeric string. */
+      soundcloud_id?: string;
     }) => this.request<PlatformLinksResponse>("/v1/tracks/links", { query: params }),
 
     /** Resolve up to 100 track names, ISRCs, or platform IDs in one request. */

@@ -96,6 +96,40 @@ describe("SonoVault", () => {
     expect(JSON.parse(calls[0].init.body as string)).toEqual({ input_type: "isrc", items: ["GBDUW0000053"] });
   });
 
+  it("looks up links by Deezer and SoundCloud id", async () => {
+    const body = {
+      track_id: 123,
+      title: "One More Time",
+      isrc: "GBDUW0000053",
+      links: [
+        { source: "deezer", external_id: "3135556", url: "https://www.deezer.com/track/3135556" },
+        { source: "soundcloud", external_id: "255227981", url: "https://soundcloud.com/daftpunk/one-more-time" },
+      ],
+    };
+    const { fetchImpl, calls } = mockFetch([{ status: 200, body }]);
+    const sv = new SonoVault({ apiKey: "svk_test", fetch: fetchImpl });
+
+    const byDeezer = await sv.tracks.links({ deezer_id: "3135556" });
+    await sv.tracks.links({ soundcloud_id: "255227981" });
+
+    expect(calls[0].url).toBe("https://api.sonovault.now/v1/tracks/links?deezer_id=3135556");
+    expect(calls[1].url).toBe("https://api.sonovault.now/v1/tracks/links?soundcloud_id=255227981");
+    expect(byDeezer.links.map((l) => l.source)).toEqual(["deezer", "soundcloud"]);
+  });
+
+  it("resolves Deezer and SoundCloud ids", async () => {
+    const { fetchImpl, calls } = mockFetch([
+      { status: 200, body: { results: [], partial: false, processed: 0, credits_used: 0, credits_remaining: 1000, message: null } },
+    ]);
+    const sv = new SonoVault({ apiKey: "svk_test", fetch: fetchImpl });
+
+    await sv.tracks.resolve({ input_type: "deezer_id", items: ["3135556"] });
+    await sv.tracks.resolve({ input_type: "soundcloud_id", items: ["255227981"] });
+
+    expect(JSON.parse(calls[0].init.body as string)).toEqual({ input_type: "deezer_id", items: ["3135556"] });
+    expect(JSON.parse(calls[1].init.body as string)).toEqual({ input_type: "soundcloud_id", items: ["255227981"] });
+  });
+
   it("throws SonoVaultError with status on API errors", async () => {
     const { fetchImpl } = mockFetch([{ status: 403, body: { error: "Paid plan required" } }]);
     const sv = new SonoVault({ apiKey: "svk_test", fetch: fetchImpl });

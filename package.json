@@ -1,6 +1,6 @@
 {
   "name": "sonovault",
-  "version": "4.6.0",
+  "version": "4.7.0",
   "description": "TypeScript/Node client for the SonoVault music metadata API: ISRC, ISWC, genre, BPM, key, labels, release dates, and cross-platform IDs for 93M+ tracks.",
   "keywords": [
     "music",
@@ -14,6 +14,8 @@
     "beatport",
     "discogs",
     "musicbrainz",
+    "deezer",
+    "soundcloud",
     "audio-recognition"
   ],
   "homepage": "https://sonovault.now",

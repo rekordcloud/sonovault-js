@@ -258,6 +258,12 @@ export interface Genre {
 
 /** A track's ID on an external platform, with a deep link. */
 export interface PlatformLink {
+  /**
+   * The platform: `"spotify"`, `"beatport"`, `"discogs"`, `"musicbrainz"`,
+   * `"applemusic"`, `"tidal"`, `"youtube"`, `"deezer"` or `"soundcloud"`.
+   * A `"soundcloud"` link's `url` is the track's soundcloud.com permalink, or
+   * SoundCloud's embed player URL when no permalink is known.
+   */
   source: string;
   external_id: string;
   url: string | null;
@@ -294,7 +300,9 @@ export type ResolveInputType =
   | "tidal_id"
   | "beatport_id"
   | "discogs_id"
-  | "musicbrainz_id";
+  | "musicbrainz_id"
+  | "deezer_id"
+  | "soundcloud_id";
 
 export interface ResolveRequest {
   input_type: ResolveInputType;

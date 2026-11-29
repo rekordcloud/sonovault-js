@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 
 ## [Unreleased]
 
+## [4.7.0] - 2026-11-29
+
+### Added
+
+- Deezer and SoundCloud are now link platforms. `tracks.links()` accepts `deezer_id` and `soundcloud_id` (SoundCloud ids are numeric strings), and `ResolveInputType` gains `"deezer_id"` and `"soundcloud_id"` for `tracks.resolve()`.
+- `PlatformLink.source` can now also be `"deezer"` (url `https://www.deezer.com/track/<id>`) or `"soundcloud"` (url is the soundcloud.com permalink, or SoundCloud's embed player URL when no permalink is known), on both `tracks.links()` and `tracks.resolve()`.
+
 ## [4.6.0] - 2026-11-22
 
 ### Added
