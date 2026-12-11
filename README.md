@@ -124,6 +124,23 @@ do {
 } while (cursor);
 ```
 
+## Catalog changes (removals and merges)
+
+The Terms ask you to apply removal, merge and correction notices to any Sonovault data you cache or store within 7 days. `sv.changes.sync()` reads the change feed for you; run it on a schedule, at least daily. It is free: it never counts toward your monthly quota.
+
+```ts
+const next = await sv.changes.sync(savedCursor, async (changes, cursor) => {
+  for (const c of changes) {
+    if (c.kind === "removed") await db.deleteTrack(c.entity_id);                   // also releases, artists, labels: see c.entity_type
+    if (c.kind === "merged") await db.replaceTrackId(c.entity_id, c.merged_into!);
+    if (c.kind === "corrected") await db.refreshTrack(c.entity_id);
+  }
+  await db.saveCursor(cursor); // only after the page is applied
+});
+```
+
+`sv.changes.list({ cursor })` returns one page if you would rather walk it yourself. Its `next_cursor` is never `null` (an empty page hands back the cursor you sent), so do not use `paginate()` on it; loop while `has_more` is `true`. `sv.tracks.get()` reflects the same events: a removed track rejects with status 410, and a merged id returns the surviving track with `merged_into` set.
+
 ## Error handling
 
 Non-2xx responses throw a typed `SonoVaultError`:
@@ -157,10 +174,11 @@ Runnable scripts live in [`examples/`](examples/): find an ISRC, resolve cross-p
 | `sv.releases` | `search`, `get`, `byUpc`, `latest` |
 | `sv.genres` | `list` |
 | `sv.suggestions` | `submit`, `list` |
+| `sv.changes` | `list`, `sync` |
 | `sv.streams` | `create`, `list`, `get`, `update`, `history`, `report`, `live`, `stop` |
+| `sv.webhooks` | `create`, `list`, `get`, `update`, `delete`, `test`, `deliveries` |
 
 If a station moves to a new stream URL, `sv.streams.update(id, { url })` repoints the stream in place, keeping its id and history.
-| `sv.webhooks` | `create`, `list`, `get`, `update`, `delete`, `test`, `deliveries` |
 
 Some endpoints (audio identify, browse, stream monitoring) need a paid tier. See [pricing](https://sonovault.now/pricing). Everything else works on the free tier.
 

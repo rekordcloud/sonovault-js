@@ -2,6 +2,7 @@ import { SonoVaultError } from "./error.js";
 import { VERSION } from "./version.js";
 import type {
   Artist,
+  ChangesResponse,
   Genre,
   IdentifyResponse,
   IswcLookupResponse,
@@ -297,6 +298,49 @@ export class SonoVault {
   readonly genres = {
     /** The canonical genre/subgenre hierarchy. */
     list: () => this.request<{ genres: Genre[] }>("/v1/genres"),
+  };
+
+  /**
+   * The catalog change feed (GET /v1/changes): records that were removed,
+   * merged into another record, or corrected for legal reasons. The Terms
+   * require you to apply these to Sonovault data you cache or store within 7
+   * days. Free: never counts toward your monthly quota (the burst limit applies).
+   */
+  readonly changes = {
+    /** One page of events after `cursor` (omit it to start at the beginning), oldest first. */
+    list: (params: { cursor?: string; limit?: number } = {}) =>
+      this.request<ChangesResponse>("/v1/changes", { query: params }),
+    /**
+     * Read every event after `cursor`, one page at a time, and hand each page to
+     * `apply`. Store the cursor `apply` receives only after you have applied the
+     * page, so a crash never skips an event (applying an event twice is
+     * harmless). Returns the cursor to start from next time. Run it on a
+     * schedule, at least daily.
+     *
+     * ```ts
+     * const next = await sv.changes.sync(savedCursor, async (changes, cursor) => {
+     *   for (const c of changes) {
+     *     if (c.kind === "removed") await db.deleteTrack(c.entity_id);
+     *     if (c.kind === "merged") await db.replaceTrackId(c.entity_id, c.merged_into!);
+     *     if (c.kind === "corrected") await db.refreshTrack(c.entity_id);
+     *   }
+     *   await db.saveCursor(cursor);
+     * });
+     * ```
+     */
+    sync: async (
+      cursor: string | undefined,
+      apply: (changes: ChangesResponse["changes"], nextCursor: string) => void | Promise<void>,
+      options: { limit?: number } = {},
+    ): Promise<string> => {
+      let current = cursor;
+      for (;;) {
+        const page = await this.changes.list({ cursor: current, limit: options.limit });
+        if (page.changes.length > 0) await apply(page.changes, page.next_cursor);
+        current = page.next_cursor;
+        if (!page.has_more) return current;
+      }
+    },
   };
 
   readonly suggestions = {

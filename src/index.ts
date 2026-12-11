@@ -5,6 +5,8 @@ export { verifyWebhookSignature } from "./webhooks.js";
 export { paginate } from "./pagination.js";
 export type {
   Artist,
+  CatalogChange,
+  ChangesResponse,
   Genre,
   IdentifyResponse,
   IdentifyResult,

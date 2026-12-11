@@ -5,6 +5,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 
 ## [Unreleased]
 
+## [4.8.0] - 2026-12-11
+
+### Added
+
+- `changes.list({ cursor, limit })` (`GET /v1/changes`): the catalog change feed, records that were removed, merged into another record, or corrected for legal reasons, oldest first. `next_cursor` is never `null`; loop while `has_more` is `true`. Free: never counts toward the monthly quota (the burst limit applies). New types `CatalogChange` and `ChangesResponse`.
+- `changes.sync(cursor, apply)`: reads every page after `cursor`, hands each page and its cursor to `apply`, and returns the cursor to start from next time.
+- `Track.merged_into`: set on `tracks.get()` when the id you asked for was merged into another track. A removed track rejects with status 410.
+
+### Fixed
+
+- README: the API coverage table was split in two by a stray paragraph.
+
 ## [4.7.0] - 2026-11-29
 
 ### Added

@@ -469,3 +469,69 @@ describe("BPM and musical key", () => {
     expect(release.tracks?.[0].keys[0].source).toBe("openkeyscan");
   });
 });
+
+describe("catalog change feed", () => {
+  const removed = { seq: 41, entity_type: "track", entity_id: 48213377, kind: "removed", merged_into: null, reason: "takedown", created_at: "2026-12-11T09:14:02.000Z" };
+  const merged = { seq: 42, entity_type: "track", entity_id: 51007231, kind: "merged", merged_into: 17725318, reason: "duplicate", created_at: "2026-12-11T09:20:45.000Z" };
+
+  it("lists one page with cursor and limit", async () => {
+    const { fetchImpl, calls } = mockFetch([{ status: 200, body: { changes: [removed], next_cursor: "41", has_more: false } }]);
+    const sv = new SonoVault({ apiKey: "svk_test", fetch: fetchImpl });
+
+    const page = await sv.changes.list({ cursor: "40", limit: 10 });
+
+    expect(calls[0].url).toContain("/v1/changes?");
+    expect(calls[0].url).toContain("cursor=40");
+    expect(calls[0].url).toContain("limit=10");
+    expect(page.changes[0].kind).toBe("removed");
+    expect(page.next_cursor).toBe("41");
+  });
+
+  it("syncs every page, hands each page its cursor, and returns the last cursor", async () => {
+    const { fetchImpl, calls } = mockFetch([
+      { status: 200, body: { changes: [removed], next_cursor: "41", has_more: true } },
+      { status: 200, body: { changes: [merged], next_cursor: "42", has_more: false } },
+    ]);
+    const sv = new SonoVault({ apiKey: "svk_test", fetch: fetchImpl });
+    const seen: Array<[number[], string]> = [];
+
+    const next = await sv.changes.sync("40", (changes, cursor) => {
+      seen.push([changes.map((c) => c.seq), cursor]);
+    });
+
+    expect(next).toBe("42");
+    expect(seen).toEqual([[[41], "41"], [[42], "42"]]);
+    expect(calls[0].url).toContain("cursor=40");
+    expect(calls[1].url).toContain("cursor=41");
+  });
+
+  it("does not call apply on an empty feed and keeps the cursor", async () => {
+    const { fetchImpl } = mockFetch([{ status: 200, body: { changes: [], next_cursor: "40", has_more: false } }]);
+    const sv = new SonoVault({ apiKey: "svk_test", fetch: fetchImpl });
+    const apply = vi.fn();
+
+    expect(await sv.changes.sync("40", apply)).toBe("40");
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("stops without advancing past a page whose apply throws", async () => {
+    const { fetchImpl, calls } = mockFetch([
+      { status: 200, body: { changes: [removed], next_cursor: "41", has_more: true } },
+    ]);
+    const sv = new SonoVault({ apiKey: "svk_test", fetch: fetchImpl });
+
+    await expect(sv.changes.sync(undefined, () => { throw new Error("db down"); })).rejects.toThrow("db down");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("returns merged_into on a merged track and rejects a removed one with 410", async () => {
+    const { fetchImpl } = mockFetch([
+      { status: 200, body: { id: 17725318, title: "One More Time", merged_into: 17725318 } },
+      { status: 410, body: { error: "Track removed from the catalog" } },
+    ]);
+    const sv = new SonoVault({ apiKey: "svk_test", fetch: fetchImpl, maxRetries: 0 });
+
+    expect((await sv.tracks.get(51007231)).merged_into).toBe(17725318);
+    await expect(sv.tracks.get(48213377)).rejects.toMatchObject({ status: 410 });
+  });
+});

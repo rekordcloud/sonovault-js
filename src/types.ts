@@ -62,6 +62,12 @@ export interface Track {
   genre: string[];
   /** Canonical subgenres. Empty array when none apply. */
   subgenre: string[];
+  /**
+   * Only on `tracks.get()`, and only when the id you asked for was merged into
+   * another track: the surviving track's id (also this response's `id`).
+   * Replace the id you stored with it. A removed track rejects with status 410.
+   */
+  merged_into?: number;
 }
 
 /**
@@ -438,4 +444,34 @@ export interface UpcLookupResponse {
   upc: string;
   /** The releases that carry it, oldest first, at most 25. Usually one. */
   results: UpcLookupResult[];
+}
+
+/** One event in the catalog change feed, from `changes.list()`. */
+export interface CatalogChange {
+  /** Position of the event in the feed. Increases with every event. */
+  seq: number;
+  entity_type: "track" | "release" | "artist" | "label";
+  /** The Sonovault id of the record that changed. */
+  entity_id: number;
+  /**
+   * `removed`: delete the record from your cache and stored data.
+   * `merged`: the record now lives under `merged_into`; replace the id.
+   * `corrected`: the record changed; fetch it again.
+   */
+  kind: "removed" | "merged" | "corrected";
+  /** For `merged`, the id that replaces `entity_id`. `null` otherwise. */
+  merged_into: number | null;
+  reason: "takedown" | "legal" | "duplicate" | "quality" | "correction";
+  /** When the event was recorded (ISO 8601, UTC). */
+  created_at: string;
+}
+
+/** Response of `changes.list()`. */
+export interface ChangesResponse {
+  /** Events after the cursor you sent, oldest first. Empty when nothing is new. */
+  changes: CatalogChange[];
+  /** Pass back as `cursor` next time. Never null: an empty page returns the cursor you sent. */
+  next_cursor: string;
+  /** `true` when more events are waiting right now. */
+  has_more: boolean;
 }

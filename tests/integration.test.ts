@@ -56,6 +56,15 @@ describe.skipIf(!apiKey)("live API", () => {
     expect(genres.length).toBeGreaterThan(10);
   });
 
+  it("reads the catalog change feed", async () => {
+    const page = await sv.changes.list({ limit: 5 });
+    expect(Array.isArray(page.changes)).toBe(true);
+    expect(typeof page.next_cursor).toBe("string");
+    expect(typeof page.has_more).toBe("boolean");
+    const next = await sv.changes.sync(page.next_cursor, () => {});
+    expect(typeof next).toBe("string");
+  });
+
   it("rejects a bad key with a 401", async () => {
     const bad = new SonoVault({ apiKey: "svk_live_invalid" });
     const err = await bad.genres.list().catch((e: unknown) => e);
